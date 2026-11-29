@@ -31,6 +31,11 @@ mode=${1:-run}
 stamp=$(date +%Y%m%d-%H%M%S)
 log="$STATE/logs/$stamp-$mode.log"
 exec > >(tee -a "$log") 2>&1
+tee_pid=$!
+# On exit, close our end of the pipe and wait for tee to write the last lines;
+# otherwise the script can exit before tee has flushed them to the log.
+finish() { local rc=$?; exec >&- 2>&-; wait "$tee_pid" 2>/dev/null; exit $rc; }
+trap finish EXIT
 
 say() { echo "[$(date '+%F %T %Z')] $*"; }
 alert() {

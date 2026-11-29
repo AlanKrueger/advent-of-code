@@ -48,11 +48,18 @@ skip step 8, and write only inside your own day folder.
    - If a part has no usable example (it only gives a toy case your method can't run
      on, or no expected answer), build an independent check instead, e.g. brute force
      on a small case or verifying a property of the answer, and note it in the README.
-5. **Submit**: `python3 tools/aoc.py submit YEAR DAY 1 ANSWER`. Run each submit as its
-   own Bash command with `run_in_background: true` and wait for it to finish: it may
-   wait minutes in a shared queue or the site's cooldown, printing "(waiting …)"
-   lines, and foreground commands are cut off after ~2–3 minutes whatever timeout
-   you set. Don't pipe its output through `tail`/`head`; the result line can be lost.
+5. **Submit**: `python3 tools/aoc.py submit YEAR DAY 1 ANSWER`, as its own Bash
+   command. Don't pipe its output through `tail`/`head`; the result line can be lost.
+   - The first submit of each part runs in the **foreground**: with nothing queued
+     and no cooldown it returns in about a second, and waiting for a background
+     task to report back costs several seconds.
+   - Run it with `run_in_background: true` instead, and wait for it to finish, when
+     it may have to wait: any submit after a wrong answer (the site imposes a
+     cooldown), and every submit in coordinator mode (parallel runs share a queue).
+     It may wait minutes, printing "(waiting …)" lines, and foreground commands are
+     cut off after ~2–3 minutes whatever timeout you set.
+   - If a foreground submit is cut off or moved to the background, run
+     `python3 tools/aoc.py status YEAR DAY` before submitting again.
    - Exit 0: correct. The tool prints the part 2 text (also now in `puzzle.md`).
    - Exit 1: wrong (log notes too high/too low). Re-read the puzzle for a missed
      rule, check edge cases, then try again. The tool refuses repeated answers.

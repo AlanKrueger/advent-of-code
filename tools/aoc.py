@@ -33,15 +33,26 @@ import os
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = "https://adventofcode.com"
-USER_AGENT = (
-    "github.com/AlanKrueger/advent-of-code tools/aoc.py "
-    "(automated runs by Claude Code; owner-operated)"
-)
 SESSION_FILE = Path(os.environ.get("AOC_SESSION_FILE", Path.home() / ".config/aoc/session"))
+# The maintainer's contact address for the User-Agent, kept out of the repo.
+CONTACT_FILE = Path(os.environ.get("AOC_CONTACT_FILE", Path.home() / ".config/aoc/contact"))
+try:
+    _contact = CONTACT_FILE.read_text().strip()
+except FileNotFoundError:
+    _contact = ""
+USER_AGENT = (
+    "github.com/AlanKrueger/advent-of-code"
+    + (f" by {_contact}" if _contact else "")
+    + " (tools/aoc.py; automated runs by Claude Code, owner-operated)"
+)
 THROTTLE_FILE = Path.home() / ".cache/aoc/last-request"
 SUBMIT_LOCK = Path.home() / ".cache/aoc/submit.lock"
 MAX_COOLDOWN_WAIT = 300  # seconds to keep retrying "answered too recently"
 MIN_INTERVAL = 3.0  # seconds between any two requests to the site
+FOLLOW_UP_INTERVAL = 1.0  # for a request that directly follows the previous one, the
+                          # way a browser would: the input after the puzzle page, the
+                          # part 2 page after a correct part 1 answer
+UNLOCK_RETRY = 2.0  # seconds between retries while the puzzle isn't out yet
 MAX_WRONG = 3  # wrong answers allowed per part before we stop
 EST = timezone(timedelta(hours=-5))  # AoC unlocks at midnight UTC-5
 
@@ -99,8 +110,8 @@ def session() -> str:
     return token
 
 
-def throttle() -> None:
-    """Space requests MIN_INTERVAL apart across all processes on this machine."""
+def throttle(interval: float = MIN_INTERVAL) -> None:
+    """Space requests `interval` apart across all processes on this machine."""
     THROTTLE_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(THROTTLE_FILE.with_suffix(".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -108,7 +119,7 @@ def throttle() -> None:
             last = float(THROTTLE_FILE.read_text())
         except (FileNotFoundError, ValueError):
             last = 0.0
-        wait = MIN_INTERVAL - (time.time() - last)
+        wait = interval - (time.time() - last)
         if wait > 0:
             if wait > 1:
                 print(f"(request queue: waiting {wait:.0f}s)", file=sys.stderr, flush=True)
@@ -116,8 +127,8 @@ def throttle() -> None:
         THROTTLE_FILE.write_text(str(time.time()))
 
 
-def request(path: str, data: dict | None = None) -> str:
-    throttle()
+def request(path: str, data: dict | None = None, interval: float = MIN_INTERVAL) -> str:
+    throttle(interval)
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     req = urllib.request.Request(BASE + path, data=body, headers={
         "User-Agent": USER_AGENT,
@@ -219,14 +230,15 @@ def main_text(page: str) -> str:
 
 # ---------------------------------------------------------------- commands
 
-def cmd_fetch(year: int, day: int, quiet: bool = False) -> ArticleParser:
+def cmd_fetch(year: int, day: int, quiet: bool = False,
+              interval: float = MIN_INTERVAL) -> ArticleParser:
     d = day_dir(year, day)
     d.mkdir(parents=True, exist_ok=True)
     log = load_log(year, day)
-    page = request(f"/{year}/day/{day}")
+    page = request(f"/{year}/day/{day}", interval=interval)
     p = parse_puzzle(page)
     (d / "puzzle.md").write_text(p.markdown())
-    if p.answers != log.get("site_answers", []):
+    if "site_answers" not in log or p.answers != log["site_answers"]:
         log["site_answers"] = p.answers
         save_log(year, day, log)
     for i, block in enumerate(p.pre_blocks, 1):
@@ -235,15 +247,18 @@ def cmd_fetch(year: int, day: int, quiet: bool = False) -> ArticleParser:
             f.write_text(block)
     inp = d / "input"
     if not inp.exists():
-        inp.write_text(request(f"/{year}/day/{day}/input"))
+        inp.write_text(request(f"/{year}/day/{day}/input", interval=FOLLOW_UP_INTERVAL))
     if log["started"] is None:
-        # Live runs time from unlock; practice runs time from when the puzzle and
-        # input are both on disk (so queueing behind other runs doesn't count).
-        log["started"] = iso(max(now(), unlock_time(year, day)))
+        # Live and rehearsal runs time from the unlock, as the site's times board
+        # does; practice runs time from when the puzzle and input are both on disk
+        # (so queueing behind other runs doesn't count).
+        unlock = unlock_time(year, day)
         if os.environ.get("AOC_UNLOCK"):
             log["mode"] = "rehearsal"
         else:
-            log["mode"] = "live" if now() - unlock_time(year, day) < timedelta(hours=1) else "practice"
+            log["mode"] = "live" if now() - unlock < timedelta(hours=1) else "practice"
+        log["started"] = iso(unlock if log["mode"] != "practice" else now())
+        log["files_ready"] = iso(now())
         save_log(year, day, log)
 
     if not quiet:
@@ -254,10 +269,12 @@ def cmd_fetch(year: int, day: int, quiet: bool = False) -> ArticleParser:
 
 
 def cmd_wait(year: int, day: int) -> None:
-    target = unlock_time(year, day) + timedelta(seconds=1)
+    target = unlock_time(year, day)
     while (delta := (target - now()).total_seconds()) > 0:
         print(f"Unlocks in {timedelta(seconds=int(delta))}", flush=True)
         time.sleep(min(delta, 60 if delta > 120 else max(delta, 0.2)))
+    # The local clock is NTP-synced; if the site isn't serving it yet, retry a few
+    # times UNLOCK_RETRY apart, then back off.
     for attempt in range(20):
         try:
             cmd_fetch(year, day)
@@ -265,7 +282,7 @@ def cmd_wait(year: int, day: int) -> None:
         except urllib.error.HTTPError as e:
             if e.code != 404:
                 raise
-            time.sleep(min(2 + attempt, 10))
+            time.sleep(UNLOCK_RETRY if attempt < 5 else 10)
     sys.exit("Puzzle still not available after retries.")
 
 
@@ -315,8 +332,10 @@ def cmd_submit(year: int, day: int, part: int, answer: str) -> int:
 
     # If the site already shows an answer for this part (e.g. the user solved it
     # by hand in a past year), check locally instead of submitting.
-    known = log.get("site_answers", [])
-    if len(known) < part:
+    # fetch stores site_answers; only fetch the page again if it never ran.
+    if "site_answers" in log:
+        known = log["site_answers"]
+    else:
         known = parse_puzzle(request(f"/{year}/day/{day}")).answers
     t = now()
     if len(known) >= part:
@@ -355,7 +374,7 @@ def cmd_submit(year: int, day: int, part: int, answer: str) -> int:
     if result == "correct" and part == 1:
         text = (day_dir(year, day) / "puzzle.md").read_text()
         if "## --- Part Two ---" not in text:
-            cmd_fetch(year, day, quiet=True)  # pull part 2 text
+            cmd_fetch(year, day, quiet=True, interval=FOLLOW_UP_INTERVAL)  # part 2 text
             text = (day_dir(year, day) / "puzzle.md").read_text()
         i = text.find("## --- Part Two ---")
         print("\n" + (text[i:] if i >= 0 else "(Part Two section not found in puzzle.md)"))

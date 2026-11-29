@@ -17,6 +17,11 @@ skip step 8, and write only inside your own day folder.
 1. **Fetch.** `python3 tools/aoc.py wait YEAR DAY` for a live run (sleeps until
    unlock), or `fetch` for a practice run. This writes `YEAR-claude/dayNN/`:
    `puzzle.md` (text), `input`, `example-N` (every `<pre>` block), `log.json`.
+   Always run `wait` with `run_in_background: true`: it can sleep for several
+   minutes, longer than a foreground command is allowed, and you are notified as
+   soon as it finishes.
+   - Read files with the Read tool, and keep Bash commands simple. Headless runs
+     refuse commands with shell loops or `$variables`, which costs time.
 2. **Read `puzzle.md`.** Identify which `example-N` file is the sample input and the
    expected sample answer stated in the text.
    - Every code block becomes an `example-N` file. Usually `example-1` is the sample

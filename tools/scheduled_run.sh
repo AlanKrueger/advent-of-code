@@ -25,6 +25,13 @@ REHEARSAL_DATES="11-26 11-27 11-28 11-29 11-30"
 STATE="$HOME/.local/state/aoc"
 REHEARSAL_WT="$STATE/rehearsal-worktree"
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+# Long-lived CLI token from `claude setup-token`, kept outside the repo. An
+# interactive `claude auth login` expires and can't be renewed unattended.
+TOKEN_FILE="$HOME/.config/aoc/claude-token"
+if [[ -s $TOKEN_FILE ]]; then
+    CLAUDE_CODE_OAUTH_TOKEN=$(<"$TOKEN_FILE")
+    export CLAUDE_CODE_OAUTH_TOKEN
+fi
 
 mkdir -p "$STATE/logs"
 mode=${1:-run}
@@ -87,9 +94,25 @@ prepare_git() {
     fi
 }
 
+# Prove the CLI can reach the model with a one-line request; a sign-in can look
+# fine locally and still be refused (that is how Dec 10's run failed).
+check_claude_auth() {
+    local out
+    out=$(cd "$STATE" && timeout 120 claude -p "Reply with exactly: AUTH-OK" \
+        --allowedTools "" --output-format text 2>&1)
+    if [[ $out == *AUTH-OK* ]]; then
+        say "Claude CLI can reach the model."
+    else
+        alert "claude CLI cannot run: ${out:0:200}"
+        return 1
+    fi
+}
+
 precheck() {
     local ok=0
     command -v claude >/dev/null || { alert "claude CLI not on PATH"; ok=1; }
+    [[ -s $TOKEN_FILE ]] || say "No $TOKEN_FILE; relying on the CLI's own sign-in."
+    check_claude_auth || ok=1
     prepare_git || ok=1
     (cd "$workdir" && python3 tools/aoc.py check "$year" "$day") || { alert "aoc.py check failed (cookie?)"; ok=1; }
     python3 -c "import numpy, scipy, networkx, sympy, z3" || { alert "solver libraries missing"; ok=1; }

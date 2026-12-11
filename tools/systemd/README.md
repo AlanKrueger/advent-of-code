@@ -18,6 +18,25 @@ night in November and December. `tools/scheduled_run.sh` decides what each night
 Logs are in `~/.local/state/aoc/logs/` (`*-run.log` is the summary, `*-claude.jsonl`
 the full transcript). Failures also raise a desktop notification.
 
+## Claude CLI sign-in
+
+An interactive `claude auth login` eventually expires and can't be renewed by an
+unattended job, so the runs use a long-lived token from `claude setup-token`. The
+script reads it from `~/.config/aoc/claude-token` and passes it to `claude` as
+`CLAUDE_CODE_OAUTH_TOKEN`. Create the token in a terminal, then save it without
+echoing it:
+
+```bash
+claude setup-token
+```
+
+```bash
+read -rs -p "Token: " t && printf '%s' "$t" > ~/.config/aoc/claude-token && chmod 600 ~/.config/aoc/claude-token && unset t && echo saved
+```
+
+The pre-check sends a one-line request through the CLI, so a sign-in problem
+raises an alert at 23:00 ET, an hour before the unlock.
+
 ## Install / remove
 
 ```bash

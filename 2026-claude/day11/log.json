@@ -1,0 +1,37 @@
+{
+  "year": 2026,
+  "day": 11,
+  "unlock": "2026-12-11T05:00:00+00:00",
+  "started": "2026-12-11T05:00:00+00:00",
+  "parts": {
+    "1": {
+      "attempts": [
+        {
+          "time": "2026-12-11T05:45:42+00:00",
+          "answer": "13916630",
+          "result": "correct",
+          "note": "That's the right answer! You are one gold star closer to collecting the present supplies. [Continue to Part Two]"
+        }
+      ],
+      "solved": "2026-12-11T05:45:42+00:00",
+      "answer": "13916630"
+    },
+    "2": {
+      "attempts": [
+        {
+          "time": "2026-12-11T05:48:35+00:00",
+          "answer": "193503100371580",
+          "result": "correct",
+          "note": "That's the right answer! You are one gold star closer to collecting the present supplies. You have completed Day 11! You can [Share on Bluesky Twitter Mastodon ] this victory or [Return to Your Advent Calendar] ."
+        }
+      ],
+      "solved": "2026-12-11T05:48:35+00:00",
+      "answer": "193503100371580"
+    }
+  },
+  "site_answers": [
+    "13916630"
+  ],
+  "mode": "live",
+  "files_ready": "2026-12-11T05:45:20+00:00"
+}

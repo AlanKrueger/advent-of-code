@@ -1,0 +1,37 @@
+{
+  "year": 2026,
+  "day": 12,
+  "unlock": "2026-12-12T05:00:00+00:00",
+  "started": "2026-12-12T05:00:00+00:00",
+  "parts": {
+    "1": {
+      "attempts": [
+        {
+          "time": "2026-12-12T05:01:26+00:00",
+          "answer": "877580941424508",
+          "result": "correct",
+          "note": "That's the right answer! You are one gold star closer to collecting the present supplies. [Continue to Part Two]"
+        }
+      ],
+      "solved": "2026-12-12T05:01:26+00:00",
+      "answer": "877580941424508"
+    },
+    "2": {
+      "attempts": [
+        {
+          "time": "2026-12-12T05:01:30+00:00",
+          "answer": "0",
+          "result": "correct",
+          "note": "The Elves quickly distribute the supplies and resume work on this year's Christmas presents; they'll be done in time for Santa to deliver them on Christmas. You decide to go back and check out what some of those Elves were making... Congratulations! You've finished every puzzle in Advent of Code 202"
+        }
+      ],
+      "solved": "2026-12-12T05:01:30+00:00",
+      "answer": "0"
+    }
+  },
+  "site_answers": [
+    "877580941424508"
+  ],
+  "mode": "live",
+  "files_ready": "2026-12-12T05:00:01+00:00"
+}
